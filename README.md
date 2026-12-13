@@ -1,63 +1,35 @@
 # Stellar TimeCapsule
 
-Stellar TimeCapsule is a minimal but polished Stellar MVP for sending time-locked digital gifts.
+Time-locked XLM gifts on Stellar. A creator escrows tokens, a recipient claims after the unlock timestamp, or the creator refunds before the deadline. On-chain messages are public.
 
-It includes:
-- A React + Vite frontend with a premium capsule dashboard
-- A Node.js + Express backend with JSON persistence
-- A Soroban contract scaffold for future on-chain locking and claiming
+## Try the testnet application
 
-## What it does
+The Soroban contract supports real standard-token transfers and requires authorization for state-changing operations. The dedicated `testnet/` interface connects to Freighter, prepares and signs transactions, submits to Stellar testnet RPC, polls for confirmation, and reads contract state.
 
-A creator seals a capsule with:
-- recipient wallet address
-- title and personal message
-- asset code and amount
-- unlock time
+1. Install stable Rust, Node.js 22, Stellar CLI and Freighter.
+2. Create a fresh testnet-only identity: `stellar keys generate demo --network testnet --fund`.
+3. Deploy: `bash scripts/deploy-testnet.sh demo`.
+4. Start the UI: `cd testnet && npm install && npm run dev`.
+5. Connect a funded Freighter testnet wallet and enter the deployed contract ID.
 
-The recipient can open the capsule after the unlock time. Before then, the creator can cancel it.
+See [TESTNET.md](TESTNET.md) for details. Use test XLM only. Amounts are stroops (10,000,000 = 1 XLM).
 
-## Architecture
+## Repository layout
 
-Frontend (`frontend`, port `3000`)
-- React + TypeScript + Vite
-- Hero dashboard, capsule board, and detail panel
+- `contracts/`: Soroban Rust implementation and lifecycle tests.
+- `testnet/`: dedicated testnet wallet interface.
+- `frontend/`, `backend/`: original local demo dashboard and API (not on-chain data).
+- `scripts/`: contract test and testnet deployment helpers.
+- `.github/workflows/`: automated verification and testnet smoke deployment.
 
-Backend (`backend`, port `3001`)
-- Express REST API
-- JSON file storage in `backend/data/capsules.json`
-- Validation with Zod
+## Verification
 
-Contract (`contracts`)
-- Soroban Rust scaffold
-- Models create, claim, cancel, and read capsule lifecycle
+Run `bash scripts/test-contract.sh` and `npm install --prefix testnet && npm run build --prefix testnet`. Review [GitHub Actions](https://github.com/Stellars-Works/stellar-timecapsule/actions) for actual build results. Testnet smoke runs use fresh faucet-funded identities and record the contract ID and operation results in workflow logs; a queued or failed run is not deployment evidence.
 
-## API
+## Contribution roadmap
 
-- `GET /api/health`
-- `GET /api/capsules`
-- `GET /api/capsules/:id`
-- `POST /api/capsules`
-- `POST /api/capsules/:id/open`
-- `POST /api/capsules/:id/cancel`
+Recipient-specific gifting, shareable capsule links, event indexing and accessible claim UX. Contributions should include tests or reproducible verification steps. Clearly distinguish local demo data, simulated reads and confirmed transactions.
 
-## Run locally
+## Limitations
 
-```bash
-npm run install:all
-npm run dev:backend
-npm run dev:frontend
-```
-
-Open:
-- Frontend: `http://localhost:3000`
-- Backend: `http://localhost:3001`
-
-## Product direction
-
-This is intentionally minimal so you can later add:
-- Freighter wallet signing
-- real Stellar asset transfers
-- Soroban event indexing
-- public share links for capsules
-- themed capsule templates
+Experimental testnet software, not audited or appropriate for mainnet funds. Long-lived state may require storage TTL maintenance and restoration. Titles and messages stored on-chain are public. Browser wallet end-to-end verification and a production deployment are not claimed.
