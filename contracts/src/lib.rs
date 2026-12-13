@@ -1,13 +1,13 @@
 #![no_std]
 
-use soroban_sdk::{contract, contractimpl, contracttype, symbol_short, Address, Env, String};
+use soroban_sdk::{contract, contractimpl, contracttype, symbol_short, token, Address, Env, String};
 
 #[contracttype]
 #[derive(Clone)]
 pub struct Capsule {
     pub creator: Address,
     pub recipient: Address,
-    pub asset_code: String,
+    pub asset: Address,
     pub amount: i128,
     pub unlock_at: u64,
     pub opened: bool,
@@ -31,35 +31,24 @@ impl StellarTimeCapsule {
         env: Env,
         creator: Address,
         recipient: Address,
-        asset_code: String,
+        asset: Address,
         amount: i128,
         unlock_at: u64,
         title: String,
         message: String,
     ) -> u64 {
         creator.require_auth();
-        if amount <= 0 {
-            panic!("amount must be positive");
-        }
-        if unlock_at <= env.ledger().timestamp() {
-            panic!("unlock time must be in the future");
-        }
-
-        let next_id = env.storage().persistent().get(&DataKey::NextId).unwrap_or(0_u64) + 1;
+        assert!(amount > 0, "amount must be positive");
+        assert!(unlock_at > env.ledger().timestamp(), "unlock must be in future");
+        let next_id = env.storage().persistent().get(&DataKey::NextId)
+            .unwrap_or(0_u64).checked_add(1).expect("id overflow");
         let capsule = Capsule {
-            creator: creator.clone(),
-            recipient: recipient.clone(),
-            asset_code: asset_code.clone(),
-            amount,
-            unlock_at,
-            opened: false,
-            canceled: false,
-            title: title.clone(),
-            message: message.clone(),
+            creator: creator.clone(), recipient, asset: asset.clone(), amount,
+            unlock_at, opened: false, canceled: false, title, message,
         };
-
         env.storage().persistent().set(&DataKey::NextId, &next_id);
         env.storage().persistent().set(&DataKey::Capsule(next_id), &capsule);
+        token::Client::new(&env, &asset).transfer(&creator, &env.current_contract_address(), &amount);
         env.events().publish((symbol_short!("capsule"), symbol_short!("create")), next_id);
         next_id
     }
@@ -67,39 +56,28 @@ impl StellarTimeCapsule {
     pub fn open_capsule(env: Env, id: u64, recipient: Address) {
         recipient.require_auth();
         let mut capsule = read_capsule(&env, id);
-        if capsule.recipient != recipient {
-            panic!("recipient mismatch");
-        }
-        if capsule.canceled {
-            panic!("capsule canceled");
-        }
-        if capsule.opened {
-            panic!("capsule already opened");
-        }
-        if env.ledger().timestamp() < capsule.unlock_at {
-            panic!("capsule still sealed");
-        }
-
+        assert!(capsule.recipient == recipient, "recipient mismatch");
+        assert!(!capsule.opened && !capsule.canceled, "capsule already settled");
+        assert!(env.ledger().timestamp() >= capsule.unlock_at, "capsule still sealed");
         capsule.opened = true;
         env.storage().persistent().set(&DataKey::Capsule(id), &capsule);
+        token::Client::new(&env, &capsule.asset).transfer(
+            &env.current_contract_address(), &recipient, &capsule.amount,
+        );
         env.events().publish((symbol_short!("capsule"), symbol_short!("open")), id);
     }
 
     pub fn cancel_capsule(env: Env, id: u64, creator: Address) {
         creator.require_auth();
         let mut capsule = read_capsule(&env, id);
-        if capsule.creator != creator {
-            panic!("creator mismatch");
-        }
-        if capsule.opened {
-            panic!("opened capsules cannot be canceled");
-        }
-        if capsule.canceled {
-            panic!("capsule already canceled");
-        }
-
+        assert!(capsule.creator == creator, "creator mismatch");
+        assert!(!capsule.opened && !capsule.canceled, "capsule already settled");
+        assert!(env.ledger().timestamp() < capsule.unlock_at, "unlock time reached");
         capsule.canceled = true;
         env.storage().persistent().set(&DataKey::Capsule(id), &capsule);
+        token::Client::new(&env, &capsule.asset).transfer(
+            &env.current_contract_address(), &creator, &capsule.amount,
+        );
         env.events().publish((symbol_short!("capsule"), symbol_short!("cancel")), id);
     }
 
@@ -109,8 +87,8 @@ impl StellarTimeCapsule {
 }
 
 fn read_capsule(env: &Env, id: u64) -> Capsule {
-    env.storage()
-        .persistent()
-        .get(&DataKey::Capsule(id))
-        .unwrap_or_else(|| panic!("capsule not found"))
+    env.storage().persistent().get(&DataKey::Capsule(id)).expect("capsule not found")
 }
+
+#[cfg(test)]
+mod test;
