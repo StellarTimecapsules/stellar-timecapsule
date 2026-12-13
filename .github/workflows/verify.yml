@@ -1,0 +1,25 @@
+name: Contract and frontend checks
+on:
+  pull_request:
+  push:
+    branches: [main, 'upgrade/**']
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable
+      - run: rustup target add wasm32v1-none
+      - run: cargo test --manifest-path contracts/Cargo.toml
+      - run: cargo build --manifest-path contracts/Cargo.toml --release --target wasm32v1-none
+  testnet-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix testnet --no-audit --no-fund
+      - run: npm run build --prefix testnet
