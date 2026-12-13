@@ -11,7 +11,7 @@ fn escrow_claim_and_refund() {
     let asset = env.register_stellar_asset_contract_v2(creator.clone()).address();
     let token = token::Client::new(&env, &asset);
     token::StellarAssetClient::new(&env, &asset).mint(&creator, &100);
-    let id = env.register(StellarTimeCapsule, ());
+    let id = env.register_contract(None, StellarTimeCapsule);
     let client = StellarTimeCapsuleClient::new(&env, &id);
     env.ledger().with_mut(|l| l.timestamp = 100);
     let title = String::from_str(&env, "Gift");

@@ -47,7 +47,9 @@ impl StellarTimeCapsule {
             unlock_at, opened: false, canceled: false, title, message,
         };
         env.storage().persistent().set(&DataKey::NextId, &next_id);
+        touch(&env, &DataKey::NextId);
         env.storage().persistent().set(&DataKey::Capsule(next_id), &capsule);
+        touch(&env, &DataKey::Capsule(next_id));
         token::Client::new(&env, &asset).transfer(&creator, &env.current_contract_address(), &amount);
         env.events().publish((symbol_short!("capsule"), symbol_short!("create")), next_id);
         next_id
@@ -61,6 +63,7 @@ impl StellarTimeCapsule {
         assert!(env.ledger().timestamp() >= capsule.unlock_at, "capsule still sealed");
         capsule.opened = true;
         env.storage().persistent().set(&DataKey::Capsule(id), &capsule);
+        touch(&env, &DataKey::Capsule(id));
         token::Client::new(&env, &capsule.asset).transfer(
             &env.current_contract_address(), &recipient, &capsule.amount,
         );
@@ -75,6 +78,7 @@ impl StellarTimeCapsule {
         assert!(env.ledger().timestamp() < capsule.unlock_at, "unlock time reached");
         capsule.canceled = true;
         env.storage().persistent().set(&DataKey::Capsule(id), &capsule);
+        touch(&env, &DataKey::Capsule(id));
         token::Client::new(&env, &capsule.asset).transfer(
             &env.current_contract_address(), &creator, &capsule.amount,
         );
@@ -92,3 +96,8 @@ fn read_capsule(env: &Env, id: u64) -> Capsule {
 
 #[cfg(test)]
 mod test;
+
+fn touch(env: &Env, key: &DataKey) {
+    env.storage().persistent().extend_ttl(key, 10_000, 100_000);
+    env.storage().instance().extend_ttl(10_000, 100_000);
+}
