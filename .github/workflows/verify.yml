@@ -12,8 +12,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup update stable && rustup default stable
       - run: rustup target add wasm32v1-none
-      - run: cargo test --manifest-path contracts/Cargo.toml
-      - run: cargo build --manifest-path contracts/Cargo.toml --release --target wasm32v1-none
+      - run: bash scripts/test-contract.sh
+      - run: cargo build --locked --manifest-path contracts/Cargo.toml --release --target wasm32v1-none
   testnet-ui:
     runs-on: ubuntu-latest
     steps:
