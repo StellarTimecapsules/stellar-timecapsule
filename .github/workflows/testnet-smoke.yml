@@ -1,0 +1,23 @@
+name: Testnet deployment smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: ['verify/testnet-smoke']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: stellar/stellar-cli@v23.0.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: rustup update stable && rustup default stable
+      - run: rustup target add wasm32v1-none
+      - run: bash scripts/test-contract.sh
+      - run: cargo build --locked --manifest-path contracts/Cargo.toml --release --target wasm32v1-none
+      - run: npm install --prefix testnet --no-audit --no-fund
+      - run: bash scripts/smoke-testnet.sh
